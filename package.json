@@ -1,0 +1,21 @@
+{
+  "name": "vibe-video-creator",
+  "version": "1.0.0",
+  "description": "A minimal video creator app combining audio and images",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev"
+  },
+  "keywords": ["electron", "video", "ffmpeg", "audio", "image"],
+  "author": "Vibe Code",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^27.0.0"
+  },
+  "dependencies": {
+    "fluent-ffmpeg": "^2.1.2",
+    "ffmpeg-static": "^5.2.0",
+    "ffprobe-static": "^3.1.0"
+  }
+}

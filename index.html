@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vibe Video Creator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a0000 0%, #330000 50%, #4d0000 100%);
+            color: #ffffff;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            height: 100vh;
+            gap: 0;
+        }
+
+        .sidebar {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 30px 20px;
+            border-right: 2px solid #660000;
+            overflow-y: auto;
+        }
+
+        .preview-area {
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        .title {
+            text-align: center;
+            font-size: 24px;
+            font-weight: 300;
+            margin-bottom: 30px;
+            color: #ff6666;
+            letter-spacing: 2px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #ffcccc;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .file-input {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .file-button {
+            display: block;
+            width: 100%;
+            padding: 12px 15px;
+            background: linear-gradient(135deg, #660000 0%, #990000 100%);
+            border: 1px solid #aa0000;
+            border-radius: 4px;
+            color: #ffffff;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            font-size: 14px;
+            text-decoration: none;
+        }
+
+        .file-button:hover {
+            background: linear-gradient(135deg, #990000 0%, #cc0000 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .file-name {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #cccccc;
+            word-break: break-all;
+            min-height: 16px;
+        }
+
+        .select-wrapper {
+            position: relative;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px 15px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid #660000;
+            border-radius: 4px;
+            color: #ffffff;
+            font-size: 14px;
+            appearance: none;
+            cursor: pointer;
+        }
+
+        select:focus {
+            outline: none;
+            border-color: #aa0000;
+            box-shadow: 0 0 0 2px rgba(170, 0, 0, 0.2);
+        }
+
+        .select-wrapper::after {
+            content: '▼';
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #ff6666;
+            pointer-events: none;
+        }
+
+        .create-button {
+            width: 100%;
+            padding: 15px 20px;
+            background: linear-gradient(135deg, #cc0000 0%, #ff3333 100%);
+            border: none;
+            border-radius: 6px;
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+
+        .create-button:hover:not(:disabled) {
+            background: linear-gradient(135deg, #ff3333 0%, #ff6666 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        .create-button:disabled {
+            background: #333333;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .preview-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.2);
+            border: 2px dashed #660000;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            position: relative;
+            min-height: 400px;
+        }
+
+        .preview-image {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 4px;
+        }
+
+        .preview-placeholder {
+            text-align: center;
+            color: #666666;
+            font-size: 18px;
+        }
+
+        .progress-container {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 6px;
+            padding: 20px;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff3333 0%, #ff6666 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            color: #cccccc;
+            font-size: 14px;
+        }
+
+        .audio-info {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
+            padding: 10px;
+            margin-top: 10px;
+            font-size: 12px;
+            color: #cccccc;
+            display: none;
+        }
+
+        .status-message {
+            text-align: center;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .status-success {
+            background: rgba(0, 100, 0, 0.2);
+            border: 1px solid #00aa00;
+            color: #66ff66;
+        }
+
+        .status-error {
+            background: rgba(100, 0, 0, 0.2);
+            border: 1px solid #aa0000;
+            color: #ff6666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <h1 class="title">VIBE VIDEO</h1>
+
+            <div class="form-group">
+                <label for="audio-file">เลือกไฟล์เสียง</label>
+                <div class="file-input-wrapper">
+                    <button type="button" class="file-button" id="select-audio">เลือกไฟล์เสียง</button>
+                    <div class="file-name" id="audio-file-name">ยังไม่ได้เลือกไฟล์</div>
+                </div>
+                <div class="audio-info" id="audio-info"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="image-file">เลือกรูปภาพ</label>
+                <div class="file-input-wrapper">
+                    <button type="button" class="file-button" id="select-image">เลือกรูปภาพ</button>
+                    <div class="file-name" id="image-file-name">ยังไม่ได้เลือกไฟล์</div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="aspect-ratio">สัดส่วนวิดีโอ</label>
+                <div class="select-wrapper">
+                    <select id="aspect-ratio">
+                        <option value="1920x1080">แนวนอน (1920x1080)</option>
+                        <option value="1080x1920">แนวตั้ง (1080x1920)</option>
+                    </select>
+                </div>
+            </div>
+
+            <button type="button" class="create-button" id="create-video" disabled>สร้างวิดีโอ</button>
+
+            <div class="progress-container" id="progress-container">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+                <div class="progress-info">
+                    <span id="progress-percent">0%</span>
+                    <span id="progress-time">00:00:00</span>
+                </div>
+            </div>
+
+            <div class="status-message" id="status-message"></div>
+        </div>
+
+        <div class="preview-area">
+            <div class="preview-container" id="preview-container">
+                <div class="preview-placeholder">พรีวิวรูปภาพจะแสดงที่นี่</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="renderer.js"></script>
+</body>
+</html>
