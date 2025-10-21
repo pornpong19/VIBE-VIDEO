@@ -13,8 +13,8 @@
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #1a0000 0%, #330000 50%, #4d0000 100%);
-            color: #ffffff;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8eef3 50%, #dce4ec 100%);
+            color: #2c3e50;
             height: 100vh;
             overflow: hidden;
         }
@@ -27,25 +27,26 @@
         }
 
         .sidebar {
-            background: rgba(0, 0, 0, 0.3);
+            background: #ffffff;
             padding: 30px 20px;
-            border-right: 2px solid #660000;
+            border-right: 2px solid #e0e6ed;
             overflow-y: auto;
+            box-shadow: 2px 0 8px rgba(0, 0, 0, 0.05);
         }
 
         .preview-area {
             display: flex;
             flex-direction: column;
             padding: 20px;
-            background: rgba(0, 0, 0, 0.1);
+            background: #f8fafb;
         }
 
         .title {
             text-align: center;
             font-size: 24px;
-            font-weight: 300;
+            font-weight: 600;
             margin-bottom: 30px;
-            color: #ff6666;
+            color: #27ae60;
             letter-spacing: 2px;
         }
 
@@ -58,7 +59,7 @@
             margin-bottom: 8px;
             font-size: 14px;
             font-weight: 500;
-            color: #ffcccc;
+            color: #5a6c7d;
         }
 
         .file-input-wrapper {
@@ -77,9 +78,9 @@
             display: block;
             width: 100%;
             padding: 12px 15px;
-            background: linear-gradient(135deg, #660000 0%, #990000 100%);
-            border: 1px solid #aa0000;
-            border-radius: 4px;
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+            border: 1px solid #27ae60;
+            border-radius: 6px;
             color: #ffffff;
             cursor: pointer;
             transition: all 0.3s ease;
@@ -89,34 +90,34 @@
         }
 
         .file-button:hover {
-            background: linear-gradient(135deg, #990000 0%, #cc0000 100%);
+            background: linear-gradient(135deg, #229954 0%, #27ae60 100%);
             transform: translateY(-1px);
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 4px 12px rgba(39, 174, 96, 0.3);
         }
 
         .drag-drop-zone {
-            border: 2px dashed #660000;
-            border-radius: 4px;
+            border: 2px dashed #bdc3c7;
+            border-radius: 8px;
             padding: 20px;
             text-align: center;
-            background: rgba(0, 0, 0, 0.2);
+            background: #f8fafb;
             transition: all 0.3s ease;
             cursor: pointer;
         }
 
         .drag-drop-zone:hover {
-            border-color: #aa0000;
-            background: rgba(102, 0, 0, 0.1);
+            border-color: #27ae60;
+            background: #f0f8f4;
         }
 
         .drag-drop-zone.drag-over {
-            border-color: #ff3333;
-            background: rgba(255, 51, 51, 0.1);
+            border-color: #27ae60;
+            background: #e8f5e9;
             border-style: solid;
         }
 
         .drag-drop-text {
-            color: #cccccc;
+            color: #95a5a6;
             font-size: 13px;
             margin-top: 5px;
         }
@@ -124,7 +125,7 @@
         .file-name {
             margin-top: 8px;
             font-size: 12px;
-            color: #cccccc;
+            color: #7f8c8d;
             word-break: break-all;
             min-height: 16px;
         }
@@ -136,10 +137,10 @@
         select {
             width: 100%;
             padding: 12px 15px;
-            background: rgba(0, 0, 0, 0.4);
-            border: 1px solid #660000;
-            border-radius: 4px;
-            color: #ffffff;
+            background: #ffffff;
+            border: 1px solid #dce4ec;
+            border-radius: 6px;
+            color: #2c3e50;
             font-size: 14px;
             appearance: none;
             cursor: pointer;
@@ -147,8 +148,8 @@
 
         select:focus {
             outline: none;
-            border-color: #aa0000;
-            box-shadow: 0 0 0 2px rgba(170, 0, 0, 0.2);
+            border-color: #27ae60;
+            box-shadow: 0 0 0 3px rgba(39, 174, 96, 0.1);
         }
 
         .select-wrapper::after {
@@ -157,16 +158,16 @@
             right: 15px;
             top: 50%;
             transform: translateY(-50%);
-            color: #ff6666;
+            color: #27ae60;
             pointer-events: none;
         }
 
         .create-button {
             width: 100%;
             padding: 15px 20px;
-            background: linear-gradient(135deg, #cc0000 0%, #ff3333 100%);
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
             border: none;
-            border-radius: 6px;
+            border-radius: 8px;
             color: #ffffff;
             font-size: 16px;
             font-weight: 600;
@@ -176,13 +177,13 @@
         }
 
         .create-button:hover:not(:disabled) {
-            background: linear-gradient(135deg, #ff3333 0%, #ff6666 100%);
+            background: linear-gradient(135deg, #229954 0%, #27ae60 100%);
             transform: translateY(-2px);
-            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+            box-shadow: 0 6px 16px rgba(39, 174, 96, 0.3);
         }
 
         .create-button:disabled {
-            background: #333333;
+            background: #bdc3c7;
             cursor: not-allowed;
             opacity: 0.6;
         }
@@ -192,9 +193,9 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            background: rgba(0, 0, 0, 0.2);
-            border: 2px dashed #660000;
-            border-radius: 8px;
+            background: #ffffff;
+            border: 2px dashed #bdc3c7;
+            border-radius: 12px;
             margin-bottom: 20px;
             position: relative;
             min-height: 400px;
@@ -224,13 +225,14 @@
 
         .preview-placeholder {
             text-align: center;
-            color: #666666;
+            color: #95a5a6;
             font-size: 18px;
         }
 
         .progress-container {
-            background: rgba(0, 0, 0, 0.3);
-            border-radius: 6px;
+            background: #ffffff;
+            border: 1px solid #e0e6ed;
+            border-radius: 8px;
             padding: 20px;
             margin-top: 10px;
             display: none;
@@ -239,7 +241,7 @@
         .progress-bar {
             width: 100%;
             height: 8px;
-            background: rgba(0, 0, 0, 0.4);
+            background: #ecf0f1;
             border-radius: 4px;
             overflow: hidden;
             margin-bottom: 10px;
@@ -247,7 +249,7 @@
 
         .progress-fill {
             height: 100%;
-            background: linear-gradient(90deg, #ff3333 0%, #ff6666 100%);
+            background: linear-gradient(90deg, #27ae60 0%, #2ecc71 100%);
             width: 0%;
             transition: width 0.3s ease;
         }
@@ -255,17 +257,18 @@
         .progress-info {
             display: flex;
             justify-content: space-between;
-            color: #cccccc;
+            color: #5a6c7d;
             font-size: 14px;
         }
 
         .batch-item {
-            background: rgba(0, 0, 0, 0.3);
-            border-radius: 4px;
-            padding: 8px 10px;
+            background: #ffffff;
+            border: 1px solid #e0e6ed;
+            border-radius: 8px;
+            padding: 12px 14px;
             margin-bottom: 8px;
             font-size: 12px;
-            color: #cccccc;
+            color: #2c3e50;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -279,38 +282,40 @@
         }
 
         .batch-item-pending {
-            background: rgba(100, 100, 100, 0.3);
-            color: #aaaaaa;
+            background: #ecf0f1;
+            color: #7f8c8d;
         }
 
         .batch-item-processing {
-            background: rgba(255, 165, 0, 0.3);
-            color: #ffaa00;
+            background: #fff3cd;
+            color: #f39c12;
         }
 
         .batch-item-completed {
-            background: rgba(0, 255, 0, 0.3);
-            color: #66ff66;
+            background: #d5f4e6;
+            color: #27ae60;
         }
 
         .batch-item-error {
-            background: rgba(255, 0, 0, 0.3);
-            color: #ff6666;
+            background: #fadbd8;
+            color: #e74c3c;
         }
 
         .batch-item-remove {
-            background: rgba(255, 0, 0, 0.5);
+            background: #e74c3c;
             border: none;
             color: white;
-            padding: 2px 8px;
-            border-radius: 3px;
+            padding: 4px 10px;
+            border-radius: 4px;
             cursor: pointer;
             font-size: 11px;
             margin-left: 8px;
+            transition: all 0.2s ease;
         }
 
         .batch-item-remove:hover {
-            background: rgba(255, 0, 0, 0.8);
+            background: #c0392b;
+            transform: scale(1.05);
         }
 
         .batch-item-info {
@@ -322,66 +327,69 @@
 
         .batch-item-details {
             font-size: 10px;
-            color: #888888;
+            color: #95a5a6;
         }
 
         .audio-info {
-            background: rgba(0, 0, 0, 0.2);
-            border-radius: 4px;
-            padding: 10px;
+            background: #f8fafb;
+            border: 1px solid #e0e6ed;
+            border-radius: 6px;
+            padding: 12px;
             margin-top: 10px;
             font-size: 12px;
-            color: #cccccc;
+            color: #5a6c7d;
             display: none;
         }
 
         .status-message {
             text-align: center;
-            padding: 10px;
-            border-radius: 4px;
+            padding: 12px;
+            border-radius: 6px;
             margin-top: 10px;
             display: none;
         }
 
         .status-success {
-            background: rgba(0, 100, 0, 0.2);
-            border: 1px solid #00aa00;
-            color: #66ff66;
+            background: #d5f4e6;
+            border: 1px solid #27ae60;
+            color: #27ae60;
         }
 
         .status-error {
-            background: rgba(100, 0, 0, 0.2);
-            border: 1px solid #aa0000;
-            color: #ff6666;
+            background: #fadbd8;
+            border: 1px solid #e74c3c;
+            color: #e74c3c;
         }
 
         input[type="range"] {
             -webkit-appearance: none;
             appearance: none;
-            background: rgba(0, 0, 0, 0.4);
+            background: #ecf0f1;
             outline: none;
             border-radius: 4px;
-            height: 8px;
+            height: 6px;
         }
 
         input[type="range"]::-webkit-slider-thumb {
             -webkit-appearance: none;
             appearance: none;
-            width: 20px;
-            height: 20px;
-            background: linear-gradient(135deg, #cc0000 0%, #ff3333 100%);
+            width: 18px;
+            height: 18px;
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
             cursor: pointer;
             border-radius: 50%;
             border: 2px solid #ffffff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
 
         input[type="range"]::-moz-range-thumb {
-            width: 20px;
-            height: 20px;
-            background: linear-gradient(135deg, #cc0000 0%, #ff3333 100%);
+            width: 18px;
+            height: 18px;
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
             cursor: pointer;
             border-radius: 50%;
             border: 2px solid #ffffff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
     </style>
 </head>
@@ -464,16 +472,16 @@
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px;">
-                <button type="button" class="create-button" id="add-to-queue" disabled style="margin-top: 0; background: linear-gradient(135deg, #ff8c00 0%, #ffa500 100%);">เพิ่มเข้าคิว</button>
+                <button type="button" class="create-button" id="add-to-queue" disabled style="margin-top: 0; background: linear-gradient(135deg, #16a085 0%, #1abc9c 100%);">เพิ่มเข้าคิว</button>
                 <button type="button" class="create-button" id="create-single" disabled style="margin-top: 0;">สร้างเลย</button>
             </div>
 
             <div class="batch-list" id="batch-list" style="display: none;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin: 20px 0 10px 0;">
-                    <h3 style="color: #ff6666; margin: 0; font-size: 16px;">คิวรอสร้าง (<span id="batch-count">0</span>)</h3>
-                    <button type="button" id="clear-queue" style="background: rgba(255,0,0,0.3); border: 1px solid #660000; color: #ff6666; padding: 4px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;">ล้างคิว</button>
+                    <h3 style="color: #27ae60; margin: 0; font-size: 16px;">คิวรอสร้าง (<span id="batch-count">0</span>)</h3>
+                    <button type="button" id="clear-queue" style="background: #fadbd8; border: 1px solid #e74c3c; color: #e74c3c; padding: 4px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;">ล้างคิว</button>
                 </div>
-                <div id="batch-items" style="max-height: 200px; overflow-y: auto; background: rgba(0,0,0,0.2); border-radius: 4px; padding: 10px; margin-bottom: 10px;"></div>
+                <div id="batch-items" style="max-height: 200px; overflow-y: auto; background: #f8fafb; border-radius: 8px; padding: 10px; margin-bottom: 10px;"></div>
                 <button type="button" class="create-button" id="process-queue" style="margin-top: 0;">สร้างทั้งหมด</button>
             </div>
 
