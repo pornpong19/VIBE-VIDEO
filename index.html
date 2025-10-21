@@ -94,6 +94,33 @@
             box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
         }
 
+        .drag-drop-zone {
+            border: 2px dashed #660000;
+            border-radius: 4px;
+            padding: 20px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .drag-drop-zone:hover {
+            border-color: #aa0000;
+            background: rgba(102, 0, 0, 0.1);
+        }
+
+        .drag-drop-zone.drag-over {
+            border-color: #ff3333;
+            background: rgba(255, 51, 51, 0.1);
+            border-style: solid;
+        }
+
+        .drag-drop-text {
+            color: #cccccc;
+            font-size: 13px;
+            margin-top: 5px;
+        }
+
         .file-name {
             margin-top: 8px;
             font-size: 12px;
@@ -173,11 +200,26 @@
             min-height: 400px;
         }
 
+        .preview-wrapper {
+            position: relative;
+            max-width: 100%;
+            max-height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
         .preview-image {
             max-width: 100%;
             max-height: 100%;
             object-fit: contain;
             border-radius: 4px;
+        }
+
+        .preview-overlay {
+            position: absolute;
+            object-fit: contain;
+            pointer-events: none;
         }
 
         .preview-placeholder {
@@ -246,6 +288,35 @@
             border: 1px solid #aa0000;
             color: #ff6666;
         }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(0, 0, 0, 0.4);
+            outline: none;
+            border-radius: 4px;
+            height: 8px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: linear-gradient(135deg, #cc0000 0%, #ff3333 100%);
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: linear-gradient(135deg, #cc0000 0%, #ff3333 100%);
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+        }
     </style>
 </head>
 <body>
@@ -255,8 +326,9 @@
 
             <div class="form-group">
                 <label for="audio-file">เลือกไฟล์เสียง</label>
-                <div class="file-input-wrapper">
+                <div class="drag-drop-zone" id="audio-drop-zone">
                     <button type="button" class="file-button" id="select-audio">เลือกไฟล์เสียง</button>
+                    <div class="drag-drop-text">หรือลากไฟล์มาวางที่นี่</div>
                     <div class="file-name" id="audio-file-name">ยังไม่ได้เลือกไฟล์</div>
                 </div>
                 <div class="audio-info" id="audio-info"></div>
@@ -264,9 +336,54 @@
 
             <div class="form-group">
                 <label for="image-file">เลือกรูปภาพ</label>
-                <div class="file-input-wrapper">
+                <div class="drag-drop-zone" id="image-drop-zone">
                     <button type="button" class="file-button" id="select-image">เลือกรูปภาพ</button>
+                    <div class="drag-drop-text">หรือลากไฟล์มาวางที่นี่</div>
                     <div class="file-name" id="image-file-name">ยังไม่ได้เลือกไฟล์</div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="overlay-file">เลือกวิดีโอ Overlay (ไม่บังคับ)</label>
+                <div class="drag-drop-zone" id="overlay-drop-zone">
+                    <button type="button" class="file-button" id="select-overlay">เลือกวิดีโอ Overlay</button>
+                    <div class="drag-drop-text">หรือลากไฟล์มาวางที่นี่</div>
+                    <div class="file-name" id="overlay-file-name">ไม่มี overlay</div>
+                </div>
+            </div>
+
+            <div class="form-group" id="overlay-settings" style="display: none;">
+                <label for="overlay-x">ตำแหน่ง X: <span id="x-value">50%</span></label>
+                <input type="range" id="overlay-x" min="0" max="100" value="50" step="1" style="width: 100%;">
+
+                <label for="overlay-y" style="margin-top: 10px;">ตำแหน่ง Y: <span id="y-value">50%</span></label>
+                <input type="range" id="overlay-y" min="0" max="100" value="50" step="1" style="width: 100%;">
+            </div>
+
+            <div class="form-group" id="overlay-scale-group" style="display: none;">
+                <label for="overlay-scale">ขนาด Overlay: <span id="scale-value">50%</span></label>
+                <input type="range" id="overlay-scale" min="10" max="100" value="50" step="5" style="width: 100%;">
+            </div>
+
+            <div class="form-group" id="chroma-key-group" style="display: none;">
+                <label>
+                    <input type="checkbox" id="enable-chroma-key" style="width: auto; margin-right: 8px;">
+                    ตัดพื้นหลังสี (Chroma Key)
+                </label>
+                <div id="chroma-color-select" style="margin-top: 10px; display: none;">
+                    <label>เลือกสีพื้นหลังที่จะตัด</label>
+                    <div class="select-wrapper">
+                        <select id="chroma-color">
+                            <option value="green">สีเขียว (Green Screen)</option>
+                            <option value="blue">สีน้ำเงิน (Blue Screen)</option>
+                            <option value="black">สีดำ (Black)</option>
+                            <option value="white">สีขาว (White)</option>
+                        </select>
+                    </div>
+                    <div style="margin-top: 8px;">
+                        <label for="chroma-similarity">ความละเอียดการตัด: <span id="similarity-value">0.3</span></label>
+                        <input type="range" id="chroma-similarity" min="0.1" max="0.6" value="0.3" step="0.05" style="width: 100%;">
+                    </div>
                 </div>
             </div>
 

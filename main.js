@@ -75,6 +75,16 @@ ipcMain.handle('select-image-file', async () => {
     return result.filePaths[0];
 });
 
+ipcMain.handle('select-overlay-file', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+        properties: ['openFile'],
+        filters: [
+            { name: 'Video Files', extensions: ['mp4', 'mov', 'avi', 'webm', 'mkv'] }
+        ]
+    });
+    return result.filePaths[0];
+});
+
 // Create output directory if it doesn't exist
 function ensureVideoDoneDirectory() {
     const videoDoneDir = path.join(__dirname, 'video done');
@@ -106,24 +116,78 @@ ipcMain.handle('get-audio-duration', async (event, audioPath) => {
 });
 
 // Create video
-ipcMain.handle('create-video', async (event, { audioPath, imagePath, outputPath, aspectRatio }) => {
+ipcMain.handle('create-video', async (event, { audioPath, imagePath, outputPath, aspectRatio, overlayPath, overlayX, overlayY, overlayScale, enableChromaKey, chromaColor, chromaSimilarity }) => {
     return new Promise((resolve, reject) => {
         const [width, height] = aspectRatio.split('x').map(Number);
 
         const command = ffmpeg()
             .input(imagePath)
             .inputOptions(['-loop 1'])
-            .input(audioPath)
-            .outputOptions([
-                '-c:v libx264',
-                '-tune stillimage',
-                '-c:a aac',
-                '-b:a 192k',
-                '-pix_fmt yuv420p',
-                '-shortest',
-                `-vf scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black`
-            ])
-            .output(outputPath);
+            .input(audioPath);
+
+        // Add overlay input if provided
+        if (overlayPath) {
+            command.input(overlayPath).inputOptions(['-stream_loop -1']);
+        }
+
+        // Build filter complex for overlay
+        let filterComplex = `[0:v]scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black[base]`;
+
+        if (overlayPath) {
+            // Calculate overlay scale and position
+            const scale = overlayScale / 100;
+            const overlayWidth = Math.floor(width * scale);
+            const overlayHeight = Math.floor(height * scale);
+
+            // Position calculation using X Y percentage
+            const xPercent = overlayX / 100;
+            const yPercent = overlayY / 100;
+
+            const xPos = Math.floor((width - overlayWidth) * xPercent);
+            const yPos = Math.floor((height - overlayHeight) * yPercent);
+
+            // Build overlay filter with optional chroma key
+            let overlayFilter = `[2:v]scale=${overlayWidth}:${overlayHeight}`;
+
+            if (enableChromaKey) {
+                // Chroma key color mapping
+                const chromaKeyColors = {
+                    'green': '0x00FF00',
+                    'blue': '0x0000FF',
+                    'black': '0x000000',
+                    'white': '0xFFFFFF'
+                };
+
+                const keyColor = chromaKeyColors[chromaColor] || '0x00FF00';
+                const similarity = chromaSimilarity || 0.3;
+                const blend = 0.1;
+
+                overlayFilter += `,colorkey=${keyColor}:${similarity}:${blend}`;
+            }
+
+            overlayFilter += `[ovr];[base][ovr]overlay=${xPos}:${yPos}:shortest=1`;
+            filterComplex += `;${overlayFilter}`;
+        }
+
+        const outputOptions = [
+            '-c:v libx264',
+            '-preset ultrafast',
+            '-tune stillimage',
+            '-crf 23',
+            '-c:a aac',
+            '-b:a 192k',
+            '-pix_fmt yuv420p',
+            '-threads 0',
+            '-shortest'
+        ];
+
+        if (overlayPath) {
+            outputOptions.push(`-filter_complex`, filterComplex);
+        } else {
+            outputOptions.push(`-vf`, `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black`);
+        }
+
+        command.outputOptions(outputOptions).output(outputPath);
 
         // Progress tracking
         command.on('progress', (progress) => {
