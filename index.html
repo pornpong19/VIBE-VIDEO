@@ -259,6 +259,72 @@
             font-size: 14px;
         }
 
+        .batch-item {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            padding: 8px 10px;
+            margin-bottom: 8px;
+            font-size: 12px;
+            color: #cccccc;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .batch-item-status {
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 11px;
+        }
+
+        .batch-item-pending {
+            background: rgba(100, 100, 100, 0.3);
+            color: #aaaaaa;
+        }
+
+        .batch-item-processing {
+            background: rgba(255, 165, 0, 0.3);
+            color: #ffaa00;
+        }
+
+        .batch-item-completed {
+            background: rgba(0, 255, 0, 0.3);
+            color: #66ff66;
+        }
+
+        .batch-item-error {
+            background: rgba(255, 0, 0, 0.3);
+            color: #ff6666;
+        }
+
+        .batch-item-remove {
+            background: rgba(255, 0, 0, 0.5);
+            border: none;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 11px;
+            margin-left: 8px;
+        }
+
+        .batch-item-remove:hover {
+            background: rgba(255, 0, 0, 0.8);
+        }
+
+        .batch-item-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .batch-item-details {
+            font-size: 10px;
+            color: #888888;
+        }
+
         .audio-info {
             background: rgba(0, 0, 0, 0.2);
             border-radius: 4px;
@@ -361,8 +427,8 @@
             </div>
 
             <div class="form-group" id="overlay-scale-group" style="display: none;">
-                <label for="overlay-scale">ขนาด Overlay: <span id="scale-value">50%</span></label>
-                <input type="range" id="overlay-scale" min="10" max="100" value="50" step="5" style="width: 100%;">
+                <label for="overlay-scale">ขนาด Overlay: <span id="scale-value">100%</span></label>
+                <input type="range" id="overlay-scale" min="10" max="100" value="100" step="5" style="width: 100%;">
             </div>
 
             <div class="form-group" id="chroma-key-group" style="display: none;">
@@ -376,13 +442,13 @@
                         <select id="chroma-color">
                             <option value="green">สีเขียว (Green Screen)</option>
                             <option value="blue">สีน้ำเงิน (Blue Screen)</option>
-                            <option value="black">สีดำ (Black)</option>
+                            <option value="black" selected>สีดำ (Black)</option>
                             <option value="white">สีขาว (White)</option>
                         </select>
                     </div>
                     <div style="margin-top: 8px;">
-                        <label for="chroma-similarity">ความละเอียดการตัด: <span id="similarity-value">0.3</span></label>
-                        <input type="range" id="chroma-similarity" min="0.1" max="0.6" value="0.3" step="0.05" style="width: 100%;">
+                        <label for="chroma-similarity">ความละเอียดการตัด: <span id="similarity-value">0.6</span></label>
+                        <input type="range" id="chroma-similarity" min="0.1" max="0.6" value="0.6" step="0.05" style="width: 100%;">
                     </div>
                 </div>
             </div>
@@ -397,7 +463,19 @@
                 </div>
             </div>
 
-            <button type="button" class="create-button" id="create-video" disabled>สร้างวิดีโอ</button>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px;">
+                <button type="button" class="create-button" id="add-to-queue" disabled style="margin-top: 0; background: linear-gradient(135deg, #ff8c00 0%, #ffa500 100%);">เพิ่มเข้าคิว</button>
+                <button type="button" class="create-button" id="create-single" disabled style="margin-top: 0;">สร้างเลย</button>
+            </div>
+
+            <div class="batch-list" id="batch-list" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin: 20px 0 10px 0;">
+                    <h3 style="color: #ff6666; margin: 0; font-size: 16px;">คิวรอสร้าง (<span id="batch-count">0</span>)</h3>
+                    <button type="button" id="clear-queue" style="background: rgba(255,0,0,0.3); border: 1px solid #660000; color: #ff6666; padding: 4px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;">ล้างคิว</button>
+                </div>
+                <div id="batch-items" style="max-height: 200px; overflow-y: auto; background: rgba(0,0,0,0.2); border-radius: 4px; padding: 10px; margin-bottom: 10px;"></div>
+                <button type="button" class="create-button" id="process-queue" style="margin-top: 0;">สร้างทั้งหมด</button>
+            </div>
 
             <div class="progress-container" id="progress-container">
                 <div class="progress-bar">

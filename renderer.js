@@ -7,6 +7,9 @@ class VideoCreator {
         this.overlayPath = null;
         this.audioDuration = null;
         this.isProcessing = false;
+        this.batchQueue = [];
+        this.currentBatchIndex = 0;
+        this.currentVideoDuration = null;
 
         this.initializeElements();
         this.bindEvents();
@@ -17,7 +20,10 @@ class VideoCreator {
         this.selectAudioBtn = document.getElementById('select-audio');
         this.selectImageBtn = document.getElementById('select-image');
         this.selectOverlayBtn = document.getElementById('select-overlay');
-        this.createVideoBtn = document.getElementById('create-video');
+        this.addToQueueBtn = document.getElementById('add-to-queue');
+        this.createSingleBtn = document.getElementById('create-single');
+        this.processQueueBtn = document.getElementById('process-queue');
+        this.clearQueueBtn = document.getElementById('clear-queue');
 
         // File name displays
         this.audioFileName = document.getElementById('audio-file-name');
@@ -59,13 +65,33 @@ class VideoCreator {
 
         // Status
         this.statusMessage = document.getElementById('status-message');
+
+        // Batch elements
+        this.batchList = document.getElementById('batch-list');
+        this.batchCount = document.getElementById('batch-count');
+        this.batchItems = document.getElementById('batch-items');
     }
 
     bindEvents() {
         this.selectAudioBtn.addEventListener('click', () => this.selectAudioFile());
         this.selectImageBtn.addEventListener('click', () => this.selectImageFile());
         this.selectOverlayBtn.addEventListener('click', () => this.selectOverlayFile());
-        this.createVideoBtn.addEventListener('click', () => this.createVideo());
+        this.addToQueueBtn.addEventListener('click', () => {
+            console.log('Add to queue button clicked');
+            this.addToQueue();
+        });
+        this.createSingleBtn.addEventListener('click', () => {
+            console.log('Create single button clicked');
+            this.createSingleVideo(this.audioPath);
+        });
+        this.processQueueBtn.addEventListener('click', () => {
+            console.log('Process queue button clicked');
+            this.processBatchQueue();
+        });
+        this.clearQueueBtn.addEventListener('click', () => {
+            console.log('Clear queue button clicked');
+            this.clearQueue();
+        });
 
         // Setup drag and drop
         this.setupDragAndDrop('audio-drop-zone', ['mp3', 'wav', 'aac', 'flac', 'ogg', 'm4a'], (file) => this.handleAudioDrop(file));
@@ -235,57 +261,323 @@ class VideoCreator {
 
     checkCanCreateVideo() {
         const canCreate = this.audioPath && this.imagePath && !this.isProcessing;
-        this.createVideoBtn.disabled = !canCreate;
+        this.addToQueueBtn.disabled = !canCreate;
+        this.createSingleBtn.disabled = !canCreate;
     }
 
-    async createVideo() {
-        if (!this.audioPath || !this.imagePath || this.isProcessing) {
+    addToQueue() {
+        if (!this.audioPath || !this.imagePath) {
+            this.showError('กรุณาเลือกไฟล์เสียงและรูปภาพ');
             return;
         }
 
+        const queueItem = {
+            audioPath: this.audioPath,
+            imagePath: this.imagePath,
+            overlayPath: this.overlayPath || null,
+            aspectRatio: this.aspectRatio.value,
+            overlayX: parseInt(this.overlayX.value) || 50,
+            overlayY: parseInt(this.overlayY.value) || 50,
+            overlayScale: parseInt(this.overlayScale.value) || 100,
+            enableChromaKey: this.enableChromaKey.checked || false,
+            chromaColor: this.chromaColor.value || 'black',
+            chromaSimilarity: parseFloat(this.chromaSimilarity.value) || 0.6,
+            status: 'pending',
+            audioFileName: this.getFileName(this.audioPath),
+            imageFileName: this.getFileName(this.imagePath),
+            overlayFileName: this.overlayPath ? this.getFileName(this.overlayPath) : null
+        };
+
+        console.log('Adding to queue:', queueItem);
+        this.batchQueue.push(queueItem);
+        this.updateBatchDisplay();
+
+        // Reset form for next item
+        this.audioPath = null;
+        this.audioFileName.textContent = 'ยังไม่ได้เลือกไฟล์';
+        this.audioInfo.style.display = 'none';
+        this.checkCanCreateVideo();
+
+        this.showSuccess(`เพิ่มเข้าคิวแล้ว! (${this.batchQueue.length} คลิป)`);
+        setTimeout(() => this.hideStatus(), 2000);
+    }
+
+    clearQueue() {
+        if (confirm('ต้องการล้างคิวทั้งหมดหรือไม่?')) {
+            this.batchQueue = [];
+            this.updateBatchDisplay();
+            this.showSuccess('ล้างคิวเรียบร้อยแล้ว');
+            setTimeout(() => this.hideStatus(), 2000);
+        }
+    }
+
+    removeFromQueue(index) {
+        this.batchQueue.splice(index, 1);
+        this.updateBatchDisplay();
+        if (this.batchQueue.length === 0) {
+            this.showSuccess('ลบคลิปออกจากคิวแล้ว');
+            setTimeout(() => this.hideStatus(), 2000);
+        }
+    }
+
+    async createSingleVideo(audioPath, queueItem = null, batchItemElement = null) {
+        // Don't check isProcessing in batch mode
+        const isBatchMode = queueItem !== null;
+
+        if (!isBatchMode && this.isProcessing) {
+            console.log('Already processing, skipping...');
+            return false;
+        }
+
         try {
-            this.isProcessing = true;
-            this.createVideoBtn.disabled = true;
+            if (!isBatchMode) {
+                this.isProcessing = true;
+                this.addToQueueBtn.disabled = true;
+                this.createSingleBtn.disabled = true;
+            }
             this.hideStatus();
 
+            // Use queue item settings or current form settings
+            const settings = queueItem || {
+                audioPath: audioPath,
+                imagePath: this.imagePath,
+                overlayPath: this.overlayPath,
+                aspectRatio: this.aspectRatio.value,
+                overlayX: parseInt(this.overlayX.value) || 50,
+                overlayY: parseInt(this.overlayY.value) || 50,
+                overlayScale: parseInt(this.overlayScale.value) || 100,
+                enableChromaKey: this.enableChromaKey.checked,
+                chromaColor: this.chromaColor.value || 'black',
+                chromaSimilarity: parseFloat(this.chromaSimilarity.value) || 0.6
+            };
+
+            console.log('Creating video with settings:', settings);
+
+            // Get audio duration for progress calculation
+            this.currentVideoDuration = await ipcRenderer.invoke('get-audio-duration', settings.audioPath);
+            console.log('Audio duration:', this.currentVideoDuration);
+
             // Generate output path automatically
-            const outputPath = await ipcRenderer.invoke('generate-output-path', this.audioPath);
+            const outputPath = await ipcRenderer.invoke('generate-output-path', settings.audioPath);
 
             // Show progress
             this.showProgress();
 
+            // Update batch item status if in batch mode
+            if (batchItemElement) {
+                const statusSpan = batchItemElement.querySelector('.batch-item-status');
+                statusSpan.textContent = 'กำลังสร้าง...';
+                statusSpan.className = 'batch-item-status batch-item-processing';
+            }
+
             // Create video with overlay options
             const result = await ipcRenderer.invoke('create-video', {
-                audioPath: this.audioPath,
-                imagePath: this.imagePath,
+                audioPath: settings.audioPath,
+                imagePath: settings.imagePath,
                 outputPath: outputPath,
-                aspectRatio: this.aspectRatio.value,
-                overlayPath: this.overlayPath,
-                overlayX: parseInt(this.overlayX.value),
-                overlayY: parseInt(this.overlayY.value),
-                overlayScale: parseInt(this.overlayScale.value),
-                enableChromaKey: this.enableChromaKey.checked,
-                chromaColor: this.chromaColor.value,
-                chromaSimilarity: parseFloat(this.chromaSimilarity.value)
+                aspectRatio: settings.aspectRatio,
+                overlayPath: settings.overlayPath || null,
+                overlayX: settings.overlayX || 50,
+                overlayY: settings.overlayY || 50,
+                overlayScale: settings.overlayScale || 100,
+                enableChromaKey: settings.enableChromaKey || false,
+                chromaColor: settings.chromaColor || 'black',
+                chromaSimilarity: settings.chromaSimilarity || 0.6
             });
 
             this.hideProgress();
 
+            // Update batch item status
+            if (batchItemElement) {
+                const statusSpan = batchItemElement.querySelector('.batch-item-status');
+                statusSpan.textContent = 'เสร็จสิ้น';
+                statusSpan.className = 'batch-item-status batch-item-completed';
+            }
+
             // Show success message with file location
             const fileName = this.getFileName(outputPath);
-            this.showSuccess(`สร้างวิดีโอเสร็จเรียบร้อยแล้ว!\nบันทึกที่: video done/${fileName}`);
+            if (!queueItem) {
+                this.showSuccess(`สร้างวิดีโอเสร็จเรียบร้อยแล้ว!\nบันทึกที่: video done/${fileName}`);
+            }
+
+            return true;
 
         } catch (error) {
             this.hideProgress();
-            this.showError('เกิดข้อผิดพลาดในการสร้างวิดีโอ: ' + error.message);
+
+            console.error('Error creating video:', error);
+
+            // Update batch item status on error
+            if (batchItemElement) {
+                const statusSpan = batchItemElement.querySelector('.batch-item-status');
+                statusSpan.textContent = 'ผิดพลาด';
+                statusSpan.className = 'batch-item-status batch-item-error';
+            }
+
+            if (!queueItem) {
+                this.showError('เกิดข้อผิดพลาดในการสร้างวิดีโอ: ' + error.message);
+            } else {
+                console.error('Batch item error:', error.message);
+            }
+
+            return false;
         } finally {
-            this.isProcessing = false;
-            this.checkCanCreateVideo();
+            if (!isBatchMode) {
+                this.isProcessing = false;
+                this.checkCanCreateVideo();
+            }
+            this.currentVideoDuration = null;
         }
     }
 
+    async processBatchQueue() {
+        console.log('processBatchQueue called, queue length:', this.batchQueue.length);
+
+        if (this.batchQueue.length === 0) {
+            this.showError('ไม่มีคลิปในคิว');
+            return;
+        }
+
+        console.log('Starting batch processing...');
+        this.isProcessing = true;
+        this.addToQueueBtn.disabled = true;
+        this.createSingleBtn.disabled = true;
+
+        let successCount = 0;
+        let errorCount = 0;
+
+        for (let i = 0; i < this.batchQueue.length; i++) {
+            console.log(`Processing item ${i + 1}/${this.batchQueue.length}`);
+            const item = this.batchQueue[i];
+            const batchItemElement = this.batchItems.children[i];
+
+            item.status = 'processing';
+
+            // Update batch progress in status message
+            this.statusMessage.textContent = `กำลังสร้างคลิป ${i + 1}/${this.batchQueue.length}`;
+            this.statusMessage.className = 'status-message';
+            this.statusMessage.style.display = 'block';
+            this.statusMessage.style.background = 'rgba(255, 165, 0, 0.2)';
+            this.statusMessage.style.border = '1px solid #ff8c00';
+            this.statusMessage.style.color = '#ffaa00';
+
+            try {
+                const success = await this.createSingleVideo(item.audioPath, item, batchItemElement);
+
+                if (success) {
+                    item.status = 'completed';
+                    successCount++;
+                    console.log(`Item ${i + 1} completed successfully`);
+                } else {
+                    item.status = 'error';
+                    errorCount++;
+                    console.log(`Item ${i + 1} failed`);
+                }
+            } catch (error) {
+                console.error(`Error processing item ${i + 1}:`, error);
+                item.status = 'error';
+                errorCount++;
+            }
+        }
+
+        this.isProcessing = false;
+        this.checkCanCreateVideo();
+        console.log(`Batch completed. Success: ${successCount}, Errors: ${errorCount}`);
+
+        // Show summary
+        this.showSuccess(`Batch สำเร็จ: ${successCount}/${this.batchQueue.length} คลิป\n${errorCount > 0 ? `ผิดพลาด: ${errorCount} คลิป` : ''}`);
+    }
+
+    updateBatchDisplay() {
+        if (this.batchQueue.length === 0) {
+            this.batchList.style.display = 'none';
+            return;
+        }
+
+        this.batchList.style.display = 'block';
+        this.batchCount.textContent = this.batchQueue.length;
+        this.batchItems.innerHTML = '';
+
+        this.batchQueue.forEach((item, index) => {
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'batch-item';
+
+            // Info section
+            const infoDiv = document.createElement('div');
+            infoDiv.className = 'batch-item-info';
+
+            const fileName = document.createElement('div');
+            fileName.textContent = `${index + 1}. ${item.audioFileName}`;
+            fileName.style.fontWeight = '600';
+
+            const details = document.createElement('div');
+            details.className = 'batch-item-details';
+            const detailsParts = [
+                `รูป: ${item.imageFileName}`,
+                item.overlayFileName ? `Overlay: ${item.overlayFileName}` : null,
+                `สัดส่วน: ${item.aspectRatio}`
+            ].filter(Boolean);
+            details.textContent = detailsParts.join(' | ');
+
+            infoDiv.appendChild(fileName);
+            infoDiv.appendChild(details);
+
+            // Status and actions
+            const actionsDiv = document.createElement('div');
+            actionsDiv.style.display = 'flex';
+            actionsDiv.style.alignItems = 'center';
+
+            const status = document.createElement('span');
+            status.className = `batch-item-status batch-item-${item.status}`;
+            status.textContent = this.getStatusText(item.status);
+
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'batch-item-remove';
+            removeBtn.textContent = '×';
+            removeBtn.onclick = () => this.removeFromQueue(index);
+
+            actionsDiv.appendChild(status);
+            if (item.status === 'pending') {
+                actionsDiv.appendChild(removeBtn);
+            }
+
+            itemDiv.appendChild(infoDiv);
+            itemDiv.appendChild(actionsDiv);
+            this.batchItems.appendChild(itemDiv);
+        });
+    }
+
+    getStatusText(status) {
+        const statusMap = {
+            'pending': 'รอดำเนินการ',
+            'processing': 'กำลังสร้าง...',
+            'completed': 'เสร็จสิ้น',
+            'error': 'ผิดพลาด'
+        };
+        return statusMap[status] || status;
+    }
+
     updateProgress(data) {
-        const percent = Math.min(100, Math.max(0, data.percent || 0));
+        let percent = data.percent || 0;
+
+        // If FFmpeg doesn't provide percent (returns 0), calculate from timemark
+        if (percent === 0 && data.timemark && this.currentVideoDuration) {
+            const timeParts = data.timemark.split(':');
+            if (timeParts.length === 3) {
+                const hours = parseInt(timeParts[0]) || 0;
+                const minutes = parseInt(timeParts[1]) || 0;
+                const seconds = parseFloat(timeParts[2]) || 0;
+
+                const currentTime = hours * 3600 + minutes * 60 + seconds;
+
+                // Only calculate if currentTime is positive
+                if (currentTime > 0 && this.currentVideoDuration > 0) {
+                    percent = (currentTime / this.currentVideoDuration) * 100;
+                }
+            }
+        }
+
+        percent = Math.min(100, Math.max(0, percent));
         this.progressFill.style.width = percent + '%';
         this.progressPercent.textContent = Math.round(percent) + '%';
         this.progressTime.textContent = data.timemark || '00:00:00';

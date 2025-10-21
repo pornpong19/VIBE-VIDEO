@@ -65,6 +65,16 @@ ipcMain.handle('select-audio-file', async () => {
     return result.filePaths[0];
 });
 
+ipcMain.handle('select-multiple-audio-files', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+        properties: ['openFile', 'multiSelections'],
+        filters: [
+            { name: 'Audio Files', extensions: ['mp3', 'wav', 'aac', 'flac', 'ogg', 'm4a'] }
+        ]
+    });
+    return result.filePaths;
+});
+
 ipcMain.handle('select-image-file', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
         properties: ['openFile'],
@@ -118,6 +128,37 @@ ipcMain.handle('get-audio-duration', async (event, audioPath) => {
 // Create video
 ipcMain.handle('create-video', async (event, { audioPath, imagePath, outputPath, aspectRatio, overlayPath, overlayX, overlayY, overlayScale, enableChromaKey, chromaColor, chromaSimilarity }) => {
     return new Promise((resolve, reject) => {
+        console.log('Creating video with params:', {
+            audioPath,
+            imagePath,
+            outputPath,
+            aspectRatio,
+            overlayPath,
+            overlayX,
+            overlayY,
+            overlayScale,
+            enableChromaKey,
+            chromaColor,
+            chromaSimilarity
+        });
+
+        // Validate inputs
+        if (!audioPath || !imagePath || !outputPath) {
+            return reject(new Error('Missing required file paths'));
+        }
+
+        if (!fs.existsSync(audioPath)) {
+            return reject(new Error(`Audio file not found: ${audioPath}`));
+        }
+
+        if (!fs.existsSync(imagePath)) {
+            return reject(new Error(`Image file not found: ${imagePath}`));
+        }
+
+        if (overlayPath && !fs.existsSync(overlayPath)) {
+            return reject(new Error(`Overlay file not found: ${overlayPath}`));
+        }
+
         const [width, height] = aspectRatio.split('x').map(Number);
 
         const command = ffmpeg()
@@ -191,18 +232,27 @@ ipcMain.handle('create-video', async (event, { audioPath, imagePath, outputPath,
 
         // Progress tracking
         command.on('progress', (progress) => {
+            console.log('FFmpeg progress:', progress);
+            const percent = progress.percent || 0;
             mainWindow.webContents.send('video-progress', {
-                percent: progress.percent || 0,
-                timemark: progress.timemark
+                percent: percent,
+                timemark: progress.timemark || '00:00:00'
             });
         });
 
         command.on('end', () => {
+            console.log('Video created successfully:', outputPath);
             resolve('Video created successfully');
         });
 
-        command.on('error', (err) => {
-            reject(err);
+        command.on('error', (err, stdout, stderr) => {
+            console.error('FFmpeg error:', err.message);
+            console.error('FFmpeg stderr:', stderr);
+            reject(new Error(`FFmpeg error: ${err.message}`));
+        });
+
+        command.on('start', (commandLine) => {
+            console.log('FFmpeg command:', commandLine);
         });
 
         command.run();
