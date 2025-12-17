@@ -5,7 +5,18 @@ node_modules/
 dist/
 build/
 
+# Output files
+video done/
+logs/
+
+# Temp files
+temp/
+*.tmp
+
 # OS and editor files
 .DS_Store
 Thumbs.db
 .env
+
+# User-specific config (optional - ให้แต่ละคนตั้งเองได้)
+# config.json

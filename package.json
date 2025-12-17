@@ -1,11 +1,12 @@
 {
   "name": "vibe-video-creator",
-  "version": "1.0.0",
-  "description": "A minimal video creator app combining audio and images",
+  "version": "2.0.4",
+  "description": "GPU + RAMDisk accelerated video creator - 10x faster!",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dev": "electron . --dev"
+    "dev": "electron . --dev",
+    "test": "node test-system.js"
   },
   "keywords": ["electron", "video", "ffmpeg", "audio", "image"],
   "author": "Vibe Code",

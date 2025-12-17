@@ -1,0 +1,7 @@
+{
+  "useRAMDisk": true,
+  "useGPU": true,
+  "ramDiskDrive": "R:",
+  "ramDiskSize": "16GB",
+  "priority": "normal"
+}

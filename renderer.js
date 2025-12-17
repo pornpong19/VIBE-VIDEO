@@ -7,6 +7,7 @@ class VideoCreator {
         this.overlayPath = null;
         this.audioDuration = null;
         this.isProcessing = false;
+        this.isCancelled = false;
         this.batchQueue = [];
         this.currentBatchIndex = 0;
         this.currentVideoDuration = null;
@@ -93,6 +94,15 @@ class VideoCreator {
             this.clearQueue();
         });
 
+        // Cancel button
+        const cancelBtn = document.getElementById('cancel-button');
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', () => {
+                console.log('Cancel button clicked');
+                this.cancelProcessing();
+            });
+        }
+
         // Setup drag and drop
         this.setupDragAndDrop('audio-drop-zone', ['mp3', 'wav', 'aac', 'flac', 'ogg', 'm4a'], (file) => this.handleAudioDrop(file));
         this.setupDragAndDrop('image-drop-zone', ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'], (file) => this.handleImageDrop(file));
@@ -128,7 +138,59 @@ class VideoCreator {
 
         // Listen for video progress
         ipcRenderer.on('video-progress', (event, data) => {
+            console.log('Video progress event:', data);
+
+            // Set currentVideoDuration from event data (for queue mode)
+            if (data.audioDuration && data.audioDuration > 0) {
+                this.currentVideoDuration = data.audioDuration;
+            }
+
+            // Update progress bar
             this.updateProgress(data);
+
+            // Update status message if processing queue
+            if (this.isProcessing && data.itemIndex !== undefined && data.totalItems !== undefined) {
+                this.statusMessage.textContent = `กำลังสร้างคลิป ${data.itemIndex + 1}/${data.totalItems}`;
+                this.statusMessage.style.display = 'block';
+
+                // Update batch item status
+                const batchItemElement = this.batchItems?.children[data.itemIndex];
+                if (batchItemElement) {
+                    const statusSpan = batchItemElement.querySelector('.batch-item-status');
+                    if (statusSpan) {
+                        statusSpan.textContent = 'กำลังสร้าง...';
+                        statusSpan.className = 'batch-item-status batch-item-processing';
+                    }
+                }
+            }
+        });
+
+        // Listen for item completion (real-time status update)
+        ipcRenderer.on('item-complete', (event, data) => {
+            console.log('Item complete event:', data);
+
+            // หา batch item ที่ตรงกับ audioPath
+            const itemIndex = this.batchQueue.findIndex(item => item.audioPath === data.audioPath);
+
+            if (itemIndex !== -1) {
+                const item = this.batchQueue[itemIndex];
+                const batchItemElement = this.batchItems?.children[itemIndex];
+
+                if (batchItemElement) {
+                    const statusSpan = batchItemElement.querySelector('.batch-item-status');
+                    if (statusSpan) {
+                        if (data.status === 'completed') {
+                            item.status = 'completed';
+                            statusSpan.textContent = 'เสร็จสิ้น';
+                            statusSpan.className = 'batch-item-status batch-item-completed';
+                        } else if (data.status === 'error') {
+                            item.status = 'error';
+                            statusSpan.textContent = 'ผิดพลาด';
+                            statusSpan.className = 'batch-item-status batch-item-error';
+                        }
+                    }
+                }
+            }
         });
     }
 
@@ -137,7 +199,7 @@ class VideoCreator {
             const filePath = await ipcRenderer.invoke('select-audio-file');
             if (filePath) {
                 this.audioPath = filePath;
-                this.audioFileName.textContent = this.getFileName(filePath);
+                this.updateFileDisplay(this.audioFileName, filePath, () => this.clearAudioFile());
 
                 // Get audio duration
                 const duration = await ipcRenderer.invoke('get-audio-duration', filePath);
@@ -156,7 +218,7 @@ class VideoCreator {
             const filePath = await ipcRenderer.invoke('select-image-file');
             if (filePath) {
                 this.imagePath = filePath;
-                this.imageFileName.textContent = this.getFileName(filePath);
+                this.updateFileDisplay(this.imageFileName, filePath, () => this.clearImageFile());
                 this.showImagePreview(filePath);
                 this.checkCanCreateVideo();
             }
@@ -170,7 +232,7 @@ class VideoCreator {
             const filePath = await ipcRenderer.invoke('select-overlay-file');
             if (filePath) {
                 this.overlayPath = filePath;
-                this.overlayFileName.textContent = this.getFileName(filePath);
+                this.updateFileDisplay(this.overlayFileName, filePath, () => this.clearOverlayFile());
                 this.overlaySettings.style.display = 'block';
                 this.overlayScaleGroup.style.display = 'block';
                 this.chromaKeyGroup.style.display = 'block';
@@ -271,6 +333,11 @@ class VideoCreator {
             return;
         }
 
+        // สร้าง output path จากชื่อไฟล์เสียง
+        const audioFileName = this.getFileName(this.audioPath);
+        const audioBaseName = audioFileName.substring(0, audioFileName.lastIndexOf('.')) || audioFileName;
+        const outputPath = `video done/${audioBaseName}.mp4`;
+
         const queueItem = {
             audioPath: this.audioPath,
             imagePath: this.imagePath,
@@ -282,8 +349,9 @@ class VideoCreator {
             enableChromaKey: this.enableChromaKey.checked || false,
             chromaColor: this.chromaColor.value || 'black',
             chromaSimilarity: parseFloat(this.chromaSimilarity.value) || 0.6,
+            outputPath: outputPath,  // ใช้ชื่อตามไฟล์เสียง
             status: 'pending',
-            audioFileName: this.getFileName(this.audioPath),
+            audioFileName: audioFileName,
             imageFileName: this.getFileName(this.imagePath),
             overlayFileName: this.overlayPath ? this.getFileName(this.overlayPath) : null
         };
@@ -332,6 +400,7 @@ class VideoCreator {
         try {
             if (!isBatchMode) {
                 this.isProcessing = true;
+                this.isCancelled = false; // Reset cancelled flag
                 this.addToQueueBtn.disabled = true;
                 this.createSingleBtn.disabled = true;
             }
@@ -352,6 +421,7 @@ class VideoCreator {
             };
 
             console.log('Creating video with settings:', settings);
+            console.log('Using GPU + RAMDisk acceleration...');
 
             // Get audio duration for progress calculation
             this.currentVideoDuration = await ipcRenderer.invoke('get-audio-duration', settings.audioPath);
@@ -370,22 +440,35 @@ class VideoCreator {
                 statusSpan.className = 'batch-item-status batch-item-processing';
             }
 
-            // Create video with overlay options
-            const result = await ipcRenderer.invoke('create-video', {
+            // ใช้ระบบ GPU + RAMDisk เหมือน Queue (ไม่ใช้ create-video เดิมแล้ว)
+            const batchItems = [{
                 audioPath: settings.audioPath,
                 imagePath: settings.imagePath,
-                outputPath: outputPath,
-                aspectRatio: settings.aspectRatio,
                 overlayPath: settings.overlayPath || null,
+                aspectRatio: settings.aspectRatio,
                 overlayX: settings.overlayX || 50,
                 overlayY: settings.overlayY || 50,
                 overlayScale: settings.overlayScale || 100,
                 enableChromaKey: settings.enableChromaKey || false,
                 chromaColor: settings.chromaColor || 'black',
-                chromaSimilarity: settings.chromaSimilarity || 0.6
-            });
+                chromaSimilarity: settings.chromaSimilarity || 0.6,
+                outputPath: outputPath
+            }];
+
+            // ส่งไปยัง Queue Processor (ทำงานเหมือน batch แต่มีแค่ 1 คลิป)
+            const result = await ipcRenderer.invoke('process-batch-queue', batchItems);
 
             this.hideProgress();
+
+            // Check if cancelled
+            if (this.isCancelled) {
+                console.log('Video creation was cancelled');
+                return false;
+            }
+
+            if (!result.success) {
+                throw new Error(result.error || 'Unknown error');
+            }
 
             // Update batch item status
             if (batchItemElement) {
@@ -397,7 +480,13 @@ class VideoCreator {
             // Show success message with file location
             const fileName = this.getFileName(outputPath);
             if (!queueItem) {
-                this.showSuccess(`สร้างวิดีโอเสร็จเรียบร้อยแล้ว!\nบันทึกที่: video done/${fileName}`);
+                const stats = result.stats;
+                const duration = ((stats.endTime - stats.startTime) / 1000).toFixed(2);
+                this.showSuccess(
+                    `✓ สร้างวิดีโอเสร็จเรียบร้อย! (GPU + RAMDisk)\n` +
+                    `เวลาที่ใช้: ${duration}s\n` +
+                    `บันทึกที่: video done/${fileName}`
+                );
             }
 
             return true;
@@ -438,54 +527,86 @@ class VideoCreator {
             return;
         }
 
-        console.log('Starting batch processing...');
+        console.log('Starting batch processing with GPU + RAMDisk...');
         this.isProcessing = true;
+        this.isCancelled = false; // Reset cancelled flag
         this.addToQueueBtn.disabled = true;
         this.createSingleBtn.disabled = true;
 
-        let successCount = 0;
-        let errorCount = 0;
+        // แสดง progress bar
+        this.showProgress();
 
-        for (let i = 0; i < this.batchQueue.length; i++) {
-            console.log(`Processing item ${i + 1}/${this.batchQueue.length}`);
-            const item = this.batchQueue[i];
-            const batchItemElement = this.batchItems.children[i];
+        // Show status
+        this.statusMessage.textContent = `กำลังเริ่มต้นระบบ GPU + RAMDisk...`;
+        this.statusMessage.className = 'status-message';
+        this.statusMessage.style.display = 'block';
+        this.statusMessage.style.background = 'rgba(255, 165, 0, 0.2)';
+        this.statusMessage.style.border = '1px solid #ff8c00';
+        this.statusMessage.style.color = '#ffaa00';
 
-            item.status = 'processing';
+        try {
+            // ส่งทั้งคิวไปยัง main process เพื่อใช้ QueueProcessor
+            // Progress จะถูก handle โดย event listener ที่ bindEvents() แล้ว
+            const result = await ipcRenderer.invoke('process-batch-queue', this.batchQueue);
 
-            // Update batch progress in status message
-            this.statusMessage.textContent = `กำลังสร้างคลิป ${i + 1}/${this.batchQueue.length}`;
-            this.statusMessage.className = 'status-message';
-            this.statusMessage.style.display = 'block';
-            this.statusMessage.style.background = 'rgba(255, 165, 0, 0.2)';
-            this.statusMessage.style.border = '1px solid #ff8c00';
-            this.statusMessage.style.color = '#ffaa00';
+            // Hide progress
+            this.hideProgress();
 
-            try {
-                const success = await this.createSingleVideo(item.audioPath, item, batchItemElement);
-
-                if (success) {
-                    item.status = 'completed';
-                    successCount++;
-                    console.log(`Item ${i + 1} completed successfully`);
-                } else {
-                    item.status = 'error';
-                    errorCount++;
-                    console.log(`Item ${i + 1} failed`);
-                }
-            } catch (error) {
-                console.error(`Error processing item ${i + 1}:`, error);
-                item.status = 'error';
-                errorCount++;
+            // Check if cancelled
+            if (this.isCancelled) {
+                console.log('Batch processing was cancelled');
+                return;
             }
+
+            if (result.success) {
+                const stats = result.stats;
+                console.log('Batch processing completed:', stats);
+
+                // Update all items status
+                for (let i = 0; i < this.batchQueue.length; i++) {
+                    const item = this.batchQueue[i];
+                    const batchItemElement = this.batchItems.children[i];
+
+                    if (i < stats.completed) {
+                        item.status = 'completed';
+                        if (batchItemElement) {
+                            const statusSpan = batchItemElement.querySelector('.batch-item-status');
+                            statusSpan.textContent = 'เสร็จสิ้น';
+                            statusSpan.className = 'batch-item-status batch-item-completed';
+                        }
+                    } else {
+                        item.status = 'error';
+                        if (batchItemElement) {
+                            const statusSpan = batchItemElement.querySelector('.batch-item-status');
+                            statusSpan.textContent = 'ผิดพลาด';
+                            statusSpan.className = 'batch-item-status batch-item-error';
+                        }
+                    }
+                }
+
+                // Show summary
+                const duration = ((stats.endTime - stats.startTime) / 1000).toFixed(2);
+                this.showSuccess(
+                    `✓ Batch สำเร็จ: ${stats.completed}/${stats.total} คลิป\n` +
+                    `เวลาที่ใช้: ${duration}s | เฉลี่ย: ${(duration / stats.total).toFixed(2)}s/คลิป\n` +
+                    `${stats.failed > 0 ? `ผิดพลาด: ${stats.failed} คลิป` : ''}`
+                );
+            } else {
+                throw new Error(result.error || 'Unknown error');
+            }
+
+        } catch (error) {
+            console.error('Batch processing error:', error);
+            this.hideProgress();
+
+            // Don't show error if it was cancelled
+            if (!this.isCancelled) {
+                this.showError('เกิดข้อผิดพลาด: ' + error.message);
+            }
+        } finally {
+            this.isProcessing = false;
+            this.checkCanCreateVideo();
         }
-
-        this.isProcessing = false;
-        this.checkCanCreateVideo();
-        console.log(`Batch completed. Success: ${successCount}, Errors: ${errorCount}`);
-
-        // Show summary
-        this.showSuccess(`Batch สำเร็จ: ${successCount}/${this.batchQueue.length} คลิป\n${errorCount > 0 ? `ผิดพลาด: ${errorCount} คลิป` : ''}`);
     }
 
     updateBatchDisplay() {
@@ -557,6 +678,40 @@ class VideoCreator {
         return statusMap[status] || status;
     }
 
+    async cancelProcessing() {
+        if (!this.isProcessing) {
+            this.showError('ไม่มีงานที่กำลังทำอยู่');
+            return;
+        }
+
+        try {
+            console.log('Cancelling processing...');
+
+            // Set cancelled flag FIRST
+            this.isCancelled = true;
+
+            // Call cancel-queue IPC
+            const result = await ipcRenderer.invoke('cancel-queue');
+
+            // Reset processing state
+            this.isProcessing = false;
+
+            // Hide progress
+            this.hideProgress();
+
+            // Re-enable buttons
+            this.checkCanCreateVideo();
+
+            // Show cancellation message
+            this.showError('ยกเลิกการสร้างวิดีโอแล้ว');
+
+            console.log('Processing cancelled successfully');
+        } catch (error) {
+            console.error('Error cancelling processing:', error);
+            this.showError('เกิดข้อผิดพลาดในการยกเลิก: ' + error.message);
+        }
+    }
+
     updateProgress(data) {
         let percent = data.percent || 0;
 
@@ -588,10 +743,22 @@ class VideoCreator {
         this.progressFill.style.width = '0%';
         this.progressPercent.textContent = '0%';
         this.progressTime.textContent = '00:00:00';
+
+        // Show cancel button
+        const cancelBtn = document.getElementById('cancel-button');
+        if (cancelBtn) {
+            cancelBtn.style.display = 'block';
+        }
     }
 
     hideProgress() {
         this.progressContainer.style.display = 'none';
+
+        // Hide cancel button
+        const cancelBtn = document.getElementById('cancel-button');
+        if (cancelBtn) {
+            cancelBtn.style.display = 'none';
+        }
     }
 
     showSuccess(message) {
@@ -616,6 +783,59 @@ class VideoCreator {
 
     getFileName(filePath) {
         return filePath.split(/[\\/]/).pop();
+    }
+
+    updateFileDisplay(element, filePath, clearCallback) {
+        const fileName = this.getFileName(filePath);
+
+        // Clear existing content
+        element.innerHTML = '';
+
+        // Add filename span
+        const span = document.createElement('span');
+        span.textContent = fileName;
+        span.style.flex = '1';
+        span.style.textAlign = 'center';
+        element.appendChild(span);
+
+        // Add clear button
+        const clearBtn = document.createElement('button');
+        clearBtn.textContent = '✕';
+        clearBtn.className = 'clear-file-btn';
+        clearBtn.title = 'ลบไฟล์';
+        clearBtn.onclick = (e) => {
+            e.stopPropagation();
+            clearCallback();
+        };
+        element.appendChild(clearBtn);
+    }
+
+    clearAudioFile() {
+        this.audioPath = null;
+        this.audioDuration = null;
+        this.audioFileName.innerHTML = '<span>ยังไม่ได้เลือกไฟล์</span>';
+        this.audioInfo.style.display = 'none';
+        this.checkCanCreateVideo();
+    }
+
+    clearImageFile() {
+        this.imagePath = null;
+        this.imageFileName.innerHTML = '<span>ยังไม่ได้เลือกไฟล์</span>';
+        this.previewContainer.innerHTML = '';
+        this.checkCanCreateVideo();
+    }
+
+    clearOverlayFile() {
+        this.overlayPath = null;
+        this.overlayFileName.innerHTML = '<span>ไม่มี overlay</span>';
+        this.overlaySettings.style.display = 'none';
+        this.overlayScaleGroup.style.display = 'none';
+        this.chromaKeyGroup.style.display = 'none';
+
+        // Update preview to show only main image
+        if (this.imagePath) {
+            this.showImagePreview(this.imagePath);
+        }
     }
 
     setupDragAndDrop(zoneId, allowedExtensions, callback) {
@@ -662,7 +882,7 @@ class VideoCreator {
     async handleAudioDrop(filePath) {
         try {
             this.audioPath = filePath;
-            this.audioFileName.textContent = this.getFileName(filePath);
+            this.updateFileDisplay(this.audioFileName, filePath, () => this.clearAudioFile());
 
             // Get audio duration
             const duration = await ipcRenderer.invoke('get-audio-duration', filePath);
@@ -677,14 +897,14 @@ class VideoCreator {
 
     handleImageDrop(filePath) {
         this.imagePath = filePath;
-        this.imageFileName.textContent = this.getFileName(filePath);
+        this.updateFileDisplay(this.imageFileName, filePath, () => this.clearImageFile());
         this.showImagePreview(filePath);
         this.checkCanCreateVideo();
     }
 
     handleOverlayDrop(filePath) {
         this.overlayPath = filePath;
-        this.overlayFileName.textContent = this.getFileName(filePath);
+        this.updateFileDisplay(this.overlayFileName, filePath, () => this.clearOverlayFile());
         this.overlaySettings.style.display = 'block';
         this.overlayScaleGroup.style.display = 'block';
         this.chromaKeyGroup.style.display = 'block';
